@@ -11,15 +11,36 @@ def get_basal_species(G):
         if len([p for p in G.predecessors(node) if p != node]) == 0 #no self-loops, no prey for base species
     }
 
-def trigger_secondary_extinctions(G, basal_nodes):
+def get_original_prey_counts(G):
+    # compute initial prey counts for nodes to calculate percent of removed food sources 
+    # and leverage extinction threshold
+    # input: G, the initial, untouched food web
+    # output: initial_prey, a dictionary containing the initial # of all prey that each species had before any removals
+    return {
+
+        node : len([p for p in G.predecessors(node) if p != node])
+        for node in G.nodes()
+
+    }
+        
+        
+
+def trigger_secondary_extinctions(G, basal_nodes, initial_prey, extinction_threshold):
     # this function removes species that have no prey left as an effect of removing a primary species removal
     # removing all species that's gonna die off once a species is removed.
+    # input  : G, the empirical Little Rock Lake food web
+    #        : basal_nodes, a set of all basal nodes in the network
+    #        : initial_prey, a dictionary with structure node : initial prey count, for calculating fraction
+    #        : extinction_threshold, a float containing the % of prey required for a species to go extinct
+    # output : secondary_lost, the # of secondary species that went extinct 
+
     secondary_lost = 0
     while True:
         starved = [
             node for node in G.nodes()
             if node not in basal_nodes
-            and len([p for p in G.predecessors(node) if p != node]) == 0
+            and (initial_prey[node] - len([p for p in G.predecessors(node) if p != node])) / initial_prey[node] >= extinction_threshold          
+            
         ]
         if not starved:
             break
