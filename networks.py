@@ -17,20 +17,27 @@ def load_little_rock_lake(filepath="maayan-foodweb/out.maayan-foodweb"):
             G.add_edge(prey, predator)
     return G
 
-#def generate_ER(S,C,s):
+def generate_ER(S,C,rng=None):
     # Funciton generates a Erdos-Renyi random graph
     #
     #
     #
     #
+    if rng is None:
+        rng = np.random.default_rng()
+
+    adj = rng.random((S, S)) < C #creates adj matrix for all pairs of nodes. If rand # is < C then edge exists(1)
+    G = nx.from_numpy_array(adj, create_using=nx.DiGraph) # looks at all 1s and 0s in adj matrix and converst to digraph
+
+    return G
 
 
 
 def generate_PNM(S, C, alpha = 1.0, gamma = 2.0, rng=None):
     # This function generates a synthetic food web using the probabilistic niche model
     #
-    # input  : S, Species richness
-    #        : C, target connectance
+    # input  : S, Species richness (# of nodes)
+    #        : C, target connectance (L/S^2)
     #        : alpha, variable to control peak prob of pred eating prey when given prey is ideal size.
     #        : gamma, variable to control likelihood of eating prey outside of range. steepness at cutoff
     #        : rng, random number generator for producing distinct graphs
