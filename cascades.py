@@ -69,7 +69,7 @@ def pick_target(G, method, basal_nodes):
     if method == "out_degree":
         scores = dict(G.out_degree())
     elif method == "pagerank":
-        scores = nx.pagerank(G, alpha=0.85)
+        scores = nx.pagerank(G.reverse(copy = False), alpha=0.85)
     elif method == "trophic_top_down":
         scores = compute_trophic_levels(G, basal_nodes)
     elif method == "trophic_bottom_up":
@@ -77,7 +77,7 @@ def pick_target(G, method, basal_nodes):
         return min(tl, key=tl.get)
     return max(scores, key=scores.get)
 
-def run_removal(G_orig, method="out_degree"):
+def run_removal(G_orig, initial_prey, extinction_threshold, method="out_degree"):
     # simulates sequential species removal and tracks primary vs. secondary extinctions until the web collapses
     G = G_orig.copy()
     S = G.number_of_nodes()
@@ -92,7 +92,7 @@ def run_removal(G_orig, method="out_degree"):
         target = pick_target(G, method, basal_nodes)
         G.remove_node(target)
         primary += 1
-        secondary += trigger_secondary_extinctions(G, basal_nodes)
+        secondary += trigger_secondary_extinctions(G, basal_nodes, initial_prey, extinction_threshold)
 
         if r50 is None and (primary + secondary) / S >= 0.50:
             r50 = primary / S
