@@ -45,7 +45,7 @@ def build_trophic_partition(G):
     return z
 
 
-def plot_extinction_curves(G, n_random=100):
+def plot_extinction_curves(G, initial_prey, extinction_threshold, n_random=100):
     # runs each removal strategy and plots secondary extinctions against a random baseline
     strategies = [
         ("Most Eaten First (Out-Degree)", "out_degree", "#d61111"),
@@ -58,7 +58,7 @@ def plot_extinction_curves(G, n_random=100):
 
     # plot each targeted strategy
     for name, method, color in strategies:
-        x, y, r50 = run_removal(G, method=method)
+        x, y, r50 = run_removal(G, initial_prey,extinction_threshold, method=method)
         plt.plot(x, y, color=color, linewidth=2, label=f"{name} (R50 = {r50:.2f})")
 
     # run random removal multiple times and average the curves
@@ -67,7 +67,7 @@ def plot_extinction_curves(G, n_random=100):
     all_rand_r50 = []
 
     for i in range(n_random):
-        xr, yr, r50_r = run_removal(G, method="random")
+        xr, yr, r50_r = run_removal(G,initial_prey,extinction_threshold, method="random")
         all_rand_y.append(np.interp(x_grid, xr, yr))
         all_rand_r50.append(r50_r)
 
@@ -78,11 +78,11 @@ def plot_extinction_curves(G, n_random=100):
     # reference line showing the maximum possible secondary extinctions
     plt.plot([0, 1], [1, 0], color="gray", linestyle=":", linewidth=1)
 
-    plt.xlabel("Fraction of Species Removed")
+    plt.xlabel("Fraction of Species Manually Removed")
     plt.ylabel("Fraction of Secondary Extinctions")
-    plt.title("Food Web Robustness Under Different Removal Strategies")
-    plt.xlim(0, 1)
-    plt.ylim(0, 1)
+    plt.title(f"Food Web Robustness Under Different Removal Strategies (Threshold = {extinction_threshold})")
+    plt.xlim(0, 1.02) #1.02 to give a bit of breathing room 
+    plt.ylim(-0.02, 1.02) #breathing room once again so u can see lines at 1 and 0
     plt.legend(frameon=False, fontsize=8.5)
     plt.tight_layout()
     plt.show()
