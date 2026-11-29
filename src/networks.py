@@ -43,6 +43,9 @@ def generate_PNM(S, C, alpha = 1.0, gamma = 2.0, rng=None):
     #        : rng, random number generator for producing distinct graphs
     # output : G, a synthetic directed (prey->pred) graph generated through the PNM 
 
+    if rng is None:
+        rng = np.random.default_rng()
+
     G = nx.DiGraph() #create directed graph
     G.add_nodes_from(range(S)) #add all nodes/species [0 - (n-1)]
 
