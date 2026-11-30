@@ -7,7 +7,7 @@ import numpy as np
 import networkx as nx
 from src.cascades import get_basal_species, compute_trophic_levels, run_removal
 
-def draw_foodweb(G, z):
+def draw_foodweb(G, z, title):
     """Draws G arranged vertically by trophic level so food-web layers are visible."""
     colors = ['#d61111', '#11c6d6', '#d67711', '#11d646', '#1b11d6', '#d611cc']
     node_colors = [colors[int(z[i])] for i in G.nodes()]
@@ -29,6 +29,7 @@ def draw_foodweb(G, z):
     plt.gca().spines["right"].set_visible(False)
     plt.gca().spines["bottom"].set_visible(False)
     plt.tight_layout()
+    plt.title(title)
     plt.show()
 
 def build_trophic_partition(G):
@@ -44,45 +45,42 @@ def build_trophic_partition(G):
             z[node] = 1  # cyan (intermediate consumers)
     return z
 
+def average_curves(curves):
+    if len(curves) == 1:
+        x, y = curves[0]
+        return np.array(x), np.array(y), np.zeros_like(y)
 
-def plot_extinction_curves(G, initial_prey, extinction_threshold, n_random=100):
-    # runs each removal strategy and plots secondary extinctions against a random baseline
-    strategies = [
-        ("Most Eaten First (Out-Degree)", "out_degree", "#d61111"),
-        ("PageRank", "pagerank", "#11c6d6"),
-        ("Top-Down (Apex Predators First)", "trophic_top_down", "#d67711"),
-        ("Bottom-Up (Basal Species First)", "trophic_bottom_up", "#11d646"),
+    avg_final_x = np.mean([x[-1] for x, _ in curves])
+    x_grid = np.linspace(0, avg_final_x, 101)
+    interp_y = [np.interp(x_grid, x, y) for x, y in curves]
+    return x_grid, np.mean(interp_y, axis=0), np.std(interp_y, axis=0)
+
+
+def plot_extinction_curves(results, title="Food Web Robustness"):
+    style = [
+        ("Most Eaten First (Out-Degree)", "out_degree", "#d61111", "-"),
+        ("PageRank", "pagerank", "#11c6d6", "-"),
+        ("Top-Down (Apex Predators First)", "trophic_top_down", "#d67711", "-"),
+        ("Bottom-Up (Basal Species First)", "trophic_bottom_up", "#11d646", "-"),
+        ("Random Baseline", "random", "k", "--"),
     ]
 
     plt.figure(figsize=(7, 5))
 
-    # plot each targeted strategy
-    for name, method, color in strategies:
-        x, y, r50 = run_removal(G, initial_prey,extinction_threshold, method=method)
-        plt.plot(x, y, color=color, linewidth=2, label=f"{name} (R50 = {r50:.2f})")
+    for name, method, color, ls in style:
+        x, y_mean, y_sd = average_curves(results[method]["curves"])
+        r50_mean = np.mean(results[method]["r50"])
+        r50_sd = np.std(results[method]["r50"])
 
-    # run random removal multiple times and average the curves
-    x_grid = np.linspace(0, 1, 101)
-    all_rand_y = []
-    all_rand_r50 = []
+        label = f"{name} (R50 = {r50_mean:.2f} ± {r50_sd:.2f})" if len(results[method]["r50"]) > 1 else f"{name} (R50 = {r50_mean:.2f})"
+        plt.plot(x, y_mean, color=color, linestyle=ls, linewidth=2, label=label)
 
-    for i in range(n_random):
-        xr, yr, r50_r = run_removal(G,initial_prey,extinction_threshold, method="random")
-        all_rand_y.append(np.interp(x_grid, xr, yr))
-        all_rand_r50.append(r50_r)
-
-    avg_rand_y = np.mean(all_rand_y, axis=0)
-    avg_rand_r50 = np.mean(all_rand_r50)
-    plt.plot(x_grid, avg_rand_y, "k--", linewidth=2, label=f"Random Baseline (R50 = {avg_rand_r50:.2f})")
-
-    # reference line showing the maximum possible secondary extinctions
     plt.plot([0, 1], [1, 0], color="gray", linestyle=":", linewidth=1)
-
     plt.xlabel("Fraction of Species Manually Removed")
     plt.ylabel("Fraction of Secondary Extinctions")
-    plt.title(f"Food Web Robustness Under Different Removal Strategies (Threshold = {extinction_threshold})")
-    plt.xlim(0, 1.02) #1.02 to give a bit of breathing room 
-    plt.ylim(-0.02, 1.02) #breathing room once again so u can see lines at 1 and 0
+    plt.title(title)
+    plt.xlim(0, 1.02)
+    plt.ylim(-0.02, 1.02)
     plt.legend(frameon=False, fontsize=8.5)
     plt.tight_layout()
     plt.show()

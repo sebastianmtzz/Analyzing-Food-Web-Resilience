@@ -5,6 +5,9 @@
 import networkx as nx #scipy pulled in by nx automatically
 import numpy as np
 
+
+STRATEGIES = ["out_degree", "pagerank", "trophic_top_down", "trophic_bottom_up", "random"]
+
 def get_basal_species(G):
     return {
         node for node in G.nodes()
@@ -77,15 +80,47 @@ def pick_target(G, method, basal_nodes):
         return min(tl, key=tl.get)
     return max(scores, key=scores.get)
 
-def run_removal(G_orig, initial_prey, extinction_threshold, method="out_degree"):
+def evaluate_web(G, extinction_threshold, n_random=100):
+    #function saves the raw curves for each method of removal 
+    #e.g if the method were "random" then it runs n_random times and stores n_random (x,y) pairs in results["random"]["curves"]
+    results = {m: {"curves": [], "r50": []} for m in STRATEGIES}
+
+    for m in STRATEGIES:
+        runs = n_random if m == "random" else 1
+        for _ in range(runs):
+            x, y, r50 = run_removal(G, extinction_threshold, method=m)
+            results[m]["curves"].append((x, y))
+            results[m]["r50"].append(r50)
+
+    return results
+
+def evaluate_ensemble(webs, extinction_threshold, n_random_per_web=10):
+    #
+    # For each of the 50 synthetic webs, this function collects 1 curve for each method besides random(500) and puts
+    # them into 1 list per strategy
+    #
+    combined = {m: {"curves": [], "r50": []} for m in STRATEGIES}
+
+    for G in webs:
+        single = evaluate_web(G, extinction_threshold, n_random=n_random_per_web)
+        for m in STRATEGIES:
+            combined[m]["curves"].extend(single[m]["curves"])
+            combined[m]["r50"].extend(single[m]["r50"])
+
+    return combined
+
+
+def run_removal(G_orig, extinction_threshold, method="out_degree"):
     # simulates sequential species removal and tracks primary vs. secondary extinctions until the web collapses
     G = G_orig.copy()
     S = G.number_of_nodes()
     basal_nodes = get_basal_species(G)
+    initial_prey = get_original_prey_counts(G) #initial # of prey for threshold
+
 
     primary = 0
     secondary = 0
-    x_vals, y_vals = [0.0], [0.0]
+    x_vals, y_vals = [0.0], [0.0] #hold fraction of primary removed, and secondary removed, respectively 
     r50 = None
 
     while G.number_of_nodes() > 0:
