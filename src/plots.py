@@ -5,6 +5,8 @@ from pathlib import Path # confirms that results folder exists before saving to 
 import matplotlib.pyplot as plt
 import numpy as np
 import networkx as nx
+import src.networks as networks
+from matplotlib.patches import Patch
 from src.cascades import get_basal_species, compute_trophic_levels, run_removal
 
 def draw_foodweb(G, z, title):
@@ -84,3 +86,113 @@ def plot_extinction_curves(results, title="Food Web Robustness"):
     plt.legend(frameon=False, fontsize=8.5)
     plt.tight_layout()
     plt.show()
+
+def plot_r50_comparison(emp_results, pnm_results, er_results, title):
+    #function to plot r_50 values for each removal method for each graph
+    strategies = [
+        "out_degree",
+        "pagerank",
+        "trophic_top_down",
+        "trophic_bottom_up",
+        "random",
+    ]
+    labels = [
+        "Out-Degree\n(Most Eaten)",
+        "PageRank",
+        "Top-Down\n(Apex First)",
+        "Bottom-Up\n(Basal First)",
+        "Random\nBaseline",
+    ]
+
+    # 1. Center anchors for the 5 strategies: [0, 1, 2, 3, 4]
+    x = np.arange(len(strategies))
+    offset = 0.18
+    width = 0.30
+
+    # 2. Extract a list of 5 R50 lists for each synthetic model. New list carries one list for each removal strategy.
+    pnm_data = [pnm_results[m]["r50"] for m in strategies]
+    er_data = [er_results[m]["r50"] for m in strategies]
+    # np.mean handles both single targeted values and the 100 random runs(val/1 for any but random)
+    emp_vals = [np.mean(emp_results[m]["r50"]) for m in strategies]
+
+    fig, ax = plt.subplots(figsize=(9, 5))
+
+    # 3 & 4. Draw PNM on the left and ER on the right of each center anchor
+    ax.boxplot(
+        pnm_data,
+        positions=x - offset,
+        widths=width,
+        patch_artist=True,
+        boxprops=dict(facecolor="#4C72B0", alpha=0.75),
+        medianprops=dict(color="black", linewidth=1.5),
+        flierprops=dict(marker="o", markersize=4, alpha=0.5),
+    )
+
+    ax.boxplot(
+        er_data,
+        positions=x + offset,
+        widths=width,
+        patch_artist=True,
+        boxprops=dict(facecolor="#DD8452", alpha=0.75),
+        medianprops=dict(color="black", linewidth=1.5),
+        flierprops=dict(marker="o", markersize=4, alpha=0.5),
+    )
+
+    # 5. Overlay Little Rock Lake as diamonds right at the center anchors
+    emp_handle = ax.scatter(
+        x,
+        emp_vals,
+        color="#D62728",
+        edgecolor="black",
+        marker="D",
+        s=65,
+        zorder=5,
+        label="Little Rock Lake",
+    )
+
+    # 6. Center x-axis labels and build custom legend handles for the box groups
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels)
+    ax.set_ylabel("Robustness ($R_{50}$)")
+    ax.set_title(title)
+    ax.set_ylim(0, 0.55)  # R50 maxes out at 0.50; extra 0.05 keeps top markers unclipped
+    ax.yaxis.grid(True, linestyle="--", alpha=0.4)
+    ax.set_axisbelow(True)
+
+    handles = [
+        Patch(facecolor="#4C72B0", edgecolor="black", alpha=0.75, label="PNM (n=50)"),
+        Patch(facecolor="#DD8452", edgecolor="black", alpha=0.75, label="ER (n=50)"),
+        emp_handle,
+    ]
+    ax.legend(handles=handles, frameon=False)
+
+    plt.tight_layout()
+    plt.show()
+
+if __name__ == "__main__":
+    with open("results/results_thresh_0.8.json","r") as f:
+        saved = json.load(f)
+
+    emp = saved["empirical"]
+    er = saved["er"]
+    pnm = saved["pnm"]
+
+    G = networks.load_little_rock_lake()
+    S = G.number_of_nodes()
+    C = G.number_of_edges() / (S ** 2)
+    rng = np.random.default_rng(seed=42)
+
+    G_er = networks.generate_ER(S, C, rng)
+    G_pnm = networks.generate_valid_pnm(S=S, C=C, rng=rng)
+
+    draw_foodweb(G, build_trophic_partition(G), "Empirical Food Web")
+    draw_foodweb(G_er, build_trophic_partition(G_er), "Erdos Renyi Food Web")
+    draw_foodweb(G_pnm, build_trophic_partition(G_pnm), "Probabilistic Niche Model Food Web")
+
+    #extinction curve plots
+    plot_extinction_curves(emp, title="Little Rock Lake (Threshold = 0.8)")
+    plot_extinction_curves(pnm, title="PNM, n=50 (Threshold = 0.8)")
+    plot_extinction_curves(er, title="ER, n=50 (Threshold = 0.8)")
+
+    #side by side boxplots
+    plot_r50_comparison(emp, pnm, er, title="Robustness Comparison by Strategy (Threshold = 0.8)")

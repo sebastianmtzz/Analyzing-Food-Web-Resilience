@@ -22,13 +22,44 @@ if __name__ == "__main__":
     # Synthetic Food Webs
     rng = np.random.default_rng(seed=42)
 
-    # 1. Erdos Renyi Random Graph
-    # a. Generate array of 50 synthetic graphs
-    Gs_er = [networks.generate_ER(S,C,rng) for _ in range(50)]
-    # b. Run all removal methods for each graph and average out results (curves & R_50)
-    er_results = cascades.evaluate_ensemble(Gs_er,extinction_threshold=0.8)
+    print("Running ER ensemble...")
+    Gs_er = [networks.generate_ER(S, C, rng) for _ in range(50)]
+    er_results = cascades.evaluate_ensemble(Gs_er, extinction_threshold=0.8)
+
+    print("Running PNM ensemble...")
+    Gs_pnm = [networks.generate_valid_pnm(S=S, C=C, rng=rng) for _ in range(50)]
+    pnm_results = cascades.evaluate_ensemble(Gs_pnm, extinction_threshold=0.8)
+
+    print("Running empirical web...")
+    emp_results = cascades.evaluate_web(G, extinction_threshold=0.8)
+
+
+    # draw the food web colored by trophic role
+   
+    
+    
+    results_dir = Path("results")#creates path object pointing to results folder
+    results_dir.mkdir(exist_ok=True)#creates that folder if it doesnt exist yet
+    
+    data = {
+
+        "empirical" : emp_results,
+        "pnm" : pnm_results,
+        "er" : er_results,
+
+    }
+
+    with open(results_dir / "results_thresh_0.8.json","w") as f:#opens the file. w means write mode
+        #f is the temporary file name so i can write to it
+        json.dump(data, f, default=float)
+    print("Results saved to results/results_thresh_0.8.json succesfully")
+
+    
     # c. Pick a synthetic graph to draw as an example graph and get trophic partition (z)
     er_z = plots.build_trophic_partition(Gs_er[0]) # build_trophic_partition -> get_basal_species
+    pnm_z = plots.build_trophic_partition(Gs_pnm[0])
+    z = plots.build_trophic_partition(G)
+
     # d. Draw the graph
     plots.draw_foodweb(Gs_er[0],er_z,"Erdos Renyi Food Web")
     # e. plot the extinction curves (this function has been scaled to work for an array of graphs and one graph)
@@ -36,12 +67,9 @@ if __name__ == "__main__":
 
 
     # 2. Probabilisitc Niche Model
-    # a. Generate array of 50 synthetic graphs
-    Gs_pnm = [networks.generate_valid_pnm(S=S,C=C,rng=rng) for _ in range(50)]
-    # b. Run all removal methods for each graph and average out results (curves & R_50)
-    pnm_results = cascades.evaluate_ensemble(Gs_pnm,extinction_threshold=0.8)
+    
     # c. Pick a synthetic graph to draw as an example graph and get trophic partition (z)
-    pnm_z = plots.build_trophic_partition(Gs_pnm[0])
+    
     # d. Draw the graph
     plots.draw_foodweb(Gs_pnm[0], pnm_z,"Probabilistic Niche Model Food Web")
     # e. plot the extinction curves 
@@ -53,13 +81,14 @@ if __name__ == "__main__":
 
     # Empirical Food Web
     # draw the food web colored by trophic role
-    emp_results = cascades.evaluate_web(G,extinction_threshold=0.8)
-    z = plots.build_trophic_partition(G)
     plots.draw_foodweb(G,z,"Empirical Food Web")
     plots.plot_extinction_curves(emp_results,"Little Rock Lake (Threshold = 0.8)")
 
+    plots.plot_r50_comparison(emp_results, pnm_results, er_results, title="Robustness Comparison by Strategy (Threshold = 0.8)")
 
 
+
+    
 
    
     
