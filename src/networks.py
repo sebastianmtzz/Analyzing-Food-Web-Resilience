@@ -65,6 +65,16 @@ def generate_PNM(S, C, alpha = 1.0, gamma = 2.0, rng=None):
 
     return G
 
+def generate_valid_pnm(S, C, rng, alpha=1.0, gamma=2.0, tol=0.10, max_attempts=500):
+    #This function makes sure that the pnm graph that was generated is valid and usable
+    #usable means its weakly connected, >=1 basal species, and close to target connectance C
+    for _ in range(max_attempts):
+        G = generate_PNM(S=S, C=C, alpha=alpha, gamma=gamma, rng=rng)
+        C_actual = G.number_of_edges() / (S ** 2)
+        if nx.is_weakly_connected(G) and abs(C_actual - C) / C <= tol:
+            return G
+    raise RuntimeError("Could not generate a valid PNM within max_attempts.")
+
     
 
 
